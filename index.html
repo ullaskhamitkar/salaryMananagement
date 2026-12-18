@@ -1,0 +1,671 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Shine Solutions | Employee Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+  <link rel="icon" type="image/jpeg" href="logo.jpg">
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <main id="loginView" class="login-wrap">
+    <section class="login-card">
+      <img src="logo.jpg" alt="Shine Solutions Logo" class="brand-logo">
+      <p class="eyebrow">SHINE SOLUTIONS</p>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to manage employee records and payroll.</p>
+
+      <form id="loginForm">
+        <label>Email address
+          <input id="loginEmail" type="email" required placeholder="admin@company.com">
+        </label>
+        <label>Password
+          <input id="loginPassword" type="password" required placeholder="Your password">
+        </label>
+        <button class="btn primary full" type="submit">Sign in →</button>
+      </form>
+
+      <p id="loginError" class="error"></p>
+      <p class="fine-print">Private administrator access</p>
+    </section>
+  </main>
+
+  <!-- APPLICATION -->
+  <div id="appView" class="app-shell hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <a class="brand" href="#">
+  <img src="logo.jpg" alt="Shine Solutions Logo" class="brand-logo">
+  <span>Shine<span class="brand-light">Solutions</span></span>
+</a>
+
+      <!-- MOBILE MENU HEADER -->
+      <div class="mobile-menu-header">
+        <div class="side-label">WORKSPACE</div>
+
+        <button
+          type="button"
+          id="mobileMenuBtn"
+          class="mobile-menu-btn"
+          aria-label="Open navigation menu"
+          aria-expanded="false"
+          aria-controls="sidebarNav"
+        >
+          <span class="menu-icon">☰</span>
+        </button>
+      </div>
+
+      <!-- NAVIGATION -->
+      <nav id="sidebarNav" class="sidebar-nav">
+
+        <button class="nav-item active" data-page="dashboard">
+          ▦ Dashboard
+        </button>
+
+        <button class="nav-item" data-page="employees">
+          ♙ Employee Management
+        </button>
+
+        <button class="nav-item" data-page="attendance">
+          ▦ Attendance Management
+        </button>
+
+        <button class="nav-item" data-page="payroll">
+          ₹ Payroll Management
+        </button>
+
+      </nav>
+
+      <!-- ADMIN -->
+      <div class="sidebar-bottom">
+        <div class="admin-chip">
+          <div class="avatar">A</div>
+          <div>
+            <strong>Administrator</strong>
+            <small id="adminEmail"></small>
+          </div>
+        </div>
+
+        <button id="logoutBtn" class="logout-btn">
+          ↪ Sign out
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <section class="main-area">
+
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SHINE SOLUTIONS</p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+
+        <div class="top-actions">
+          <span class="secure-pill">● Secure workspace</span>
+          <button id="addEmployeeTop" class="btn primary">
+            ＋ Add employee
+          </button>
+        </div>
+      </header>
+
+      <!-- DASHBOARD -->
+      <section id="dashboardPage" class="page">
+
+        <section class="stats-grid">
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>Total employees</span>
+              <span>♙</span>
+            </div>
+            <strong id="statEmployees">0</strong>
+            <small>Registered employees</small>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>Monthly payroll</span>
+              <span>₹</span>
+            </div>
+            <strong id="statPayroll">₹0</strong>
+            <small>Net payable this month</small>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>Present days</span>
+              <span>▦</span>
+            </div>
+            <strong id="statDays">0</strong>
+            <small>Total present days this month</small>
+          </article>
+
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Welcome to Shine Solutions</h2>
+              <p class="muted">
+                Manage employee profiles, daily attendance and monthly payroll.
+              </p>
+            </div>
+          </div>
+
+          <div class="dashboard-actions">
+
+            <button class="action-card" data-go="employees">
+              <span class="action-icon">♙</span>
+              <strong>Employee Management</strong>
+              <span class="muted">
+                Add, edit and manage employee profiles and documents.
+              </span>
+            </button>
+
+            <button class="action-card" data-go="attendance">
+              <span class="action-icon">▦</span>
+              <strong>Attendance Management</strong>
+              <span class="muted">
+                Record daily attendance, status and remarks.
+              </span>
+            </button>
+
+            <button class="action-card" data-go="payroll">
+              <span class="action-icon">₹</span>
+              <strong>Payroll Management</strong>
+              <span class="muted">
+                Calculate salaries and view monthly payroll history.
+              </span>
+            </button>
+
+          </div>
+        </section>
+      </section>
+
+      <!-- EMPLOYEE MANAGEMENT -->
+      <section id="employeesPage" class="page hidden">
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <div>
+              <h2>Employee Management</h2>
+              <p class="muted">
+                Maintain permanent employee information and documents.
+              </p>
+            </div>
+
+            <div class="toolbar">
+              <input
+                id="employeeSearch"
+                class="search"
+                type="search"
+                placeholder="Search by name or phone"
+              >
+              <button id="addEmployeeBtn" class="btn primary">
+                ＋ Add employee
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>EMPLOYEE</th>
+                  <th>PHONE</th>
+                  <th>LOCATION</th>
+                  <th>MONTHLY SALARY</th>
+                  <th>DOCUMENTS</th>
+                  <th>ACTIONS</th>
+                </tr>
+              </thead>
+
+              <tbody id="employeeRows">
+                <tr>
+                  <td colspan="6" class="empty">Loading employees...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel-footer">
+            <span id="employeeCount">0 employees</span>
+            <span>Employee records</span>
+          </div>
+
+        </section>
+      </section>
+
+      <!-- ATTENDANCE MANAGEMENT -->
+      <section id="attendancePage" class="page hidden">
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <div>
+              <h2>Daily Attendance</h2>
+              <p class="muted">
+                Record attendance for all registered employees.
+              </p>
+            </div>
+
+            <label class="month-field">
+              Attendance date
+              <input id="attendanceDate" type="date">
+            </label>
+          </div>
+
+          <div class="panel-heading attendance-toolbar">
+            <div class="toolbar">
+              <input
+                id="attendanceSearch"
+                class="search"
+                type="search"
+                placeholder="Search employee by name or phone"
+              >
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>EMPLOYEE</th>
+                  <th>PHONE</th>
+                  <th>ATTENDANCE STATUS</th>
+                  <th>REMARKS</th>
+                  <th>ACTION</th>
+                </tr>
+              </thead>
+
+              <tbody id="attendanceRows">
+                <tr>
+                  <td colspan="5" class="empty">Loading employees...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel-footer">
+            <span id="attendanceCount">0 employees</span>
+            <span>Daily attendance records</span>
+          </div>
+
+        </section>
+
+        <!-- ATTENDANCE SUMMARY -->
+        <section class="stats-grid attendance-stats">
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>Present</span>
+              <span>✓</span>
+            </div>
+            <strong id="attendancePresent">0</strong>
+            <small>Employees present</small>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>Absent</span>
+              <span>×</span>
+            </div>
+            <strong id="attendanceAbsent">0</strong>
+            <small>Employees absent</small>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-head">
+              <span>On leave</span>
+              <span>◷</span>
+            </div>
+            <strong id="attendanceLeave">0</strong>
+            <small>Employees on leave</small>
+          </article>
+
+        </section>
+
+        <!-- ATTENDANCE HISTORY -->
+        <section class="panel">
+
+          <div class="panel-heading">
+            <div>
+              <h2>Attendance History</h2>
+              <p class="muted">
+                Review previously recorded attendance and remarks.
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>EMPLOYEE</th>
+                  <th>PHONE</th>
+                  <th>STATUS</th>
+                  <th>REMARKS</th>
+                </tr>
+              </thead>
+
+              <tbody id="attendanceHistoryRows">
+                <tr>
+                  <td colspan="5" class="empty">
+                    No attendance records found.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </section>
+      </section>
+
+      <!-- PAYROLL MANAGEMENT -->
+      <section id="payrollPage" class="page hidden">
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <div>
+              <h2>Calculate Monthly Salary</h2>
+              <p class="muted">
+                Select an existing employee to prepare their monthly payroll.
+              </p>
+            </div>
+
+            <label class="month-field">
+              Payroll month
+              <input id="payrollMonth" type="month">
+            </label>
+          </div>
+
+          <div class="payroll-form">
+
+            <div class="employee-selector">
+              <label for="payrollSearch">
+                Search employee by name or phone
+              </label>
+
+              <input
+                id="payrollSearch"
+                type="search"
+                list="employeeOptions"
+                placeholder="Enter employee name or phone"
+              >
+
+              <datalist id="employeeOptions"></datalist>
+              <input id="selectedEmployeeId" type="hidden">
+            </div>
+
+            <div id="selectedEmployee" class="selected-employee hidden">
+
+              <div class="selected-avatar" id="selectedAvatar">S</div>
+
+              <div>
+                <strong id="selectedName">Employee name</strong>
+                <p id="selectedPhone" class="muted">Phone number</p>
+              </div>
+
+              <div class="selected-salary">
+                <small>Monthly salary</small>
+                <strong id="paySalary">₹0.00</strong>
+              </div>
+
+            </div>
+
+            <div class="form-grid payroll-fields">
+
+              <label>Present days (out of 30)
+                <input
+                  id="payDays"
+                  type="number"
+                  min="0"
+                  max="30"
+                  step="0.5"
+                  value="30"
+                >
+              </label>
+
+              <label>PF deduction (₹)
+                <input id="payPF" type="number" min="0" step="0.01" value="0">
+              </label>
+
+              <label>Overtime pay (₹)
+                <input id="payOT" type="number" min="0" step="0.01" value="0">
+              </label>
+
+              <label>Insurance deduction (₹)
+                <input id="payInsurance" type="number" min="0" step="0.01" value="0">
+              </label>
+
+              <label class="span-2">Other adjustment (₹)
+                <input id="payOther" type="number" step="0.01" value="0">
+                <small class="hint">
+                  Positive value = addition; negative value = deduction.
+                </small>
+              </label>
+
+            </div>
+
+            <div class="calculation">
+
+              <div>
+                <span>Earned salary</span>
+                <strong id="earnedPreview">₹0.00</strong>
+              </div>
+
+              <div>
+                <span>Final remuneration</span>
+                <strong id="netPreview" class="net">₹0.00</strong>
+              </div>
+
+            </div>
+
+            <p id="payrollError" class="error"></p>
+
+            <div class="modal-actions">
+              <button id="savePayrollBtn" class="btn primary" type="button">
+                Save monthly payroll
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- PAYROLL HISTORY -->
+        <section class="panel history-panel">
+
+          <div class="panel-heading">
+            <div>
+              <h2>Payroll History</h2>
+              <p class="muted">
+                View employee salary records for the selected month.
+              </p>
+            </div>
+
+            <label class="month-field">
+              History month
+              <input id="historyMonth" type="month">
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>EMPLOYEE</th>
+                  <th>MONTHLY SALARY</th>
+                  <th>PRESENT DAYS</th>
+                  <th>EARNED SALARY</th>
+                  <th>NET PAYABLE</th>
+                </tr>
+              </thead>
+
+              <tbody id="payrollRows">
+                <tr>
+                  <td colspan="5" class="empty">
+                    No payroll records found.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </section>
+      </section>
+
+      <p class="footer-note">
+        Shine Solutions · Private employee and payroll workspace
+      </p>
+
+    </section>
+  </div>
+
+  <!-- ADD / EDIT EMPLOYEE MODAL -->
+  <dialog id="employeeDialog" class="modal">
+
+    <form id="employeeForm">
+
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">EMPLOYEE PROFILE</p>
+          <h2 id="employeeDialogTitle">Add employee</h2>
+        </div>
+
+        <button
+          type="button"
+          class="icon-btn"
+          id="closeEmployeeDialog"
+        >×</button>
+      </div>
+
+      <input id="employeeId" type="hidden">
+
+      <div class="form-grid">
+
+        <label class="span-2">Employee full name
+          <input
+            id="employeeName"
+            type="text"
+            required
+            maxlength="100"
+            placeholder="Enter employee name"
+          >
+        </label>
+
+        <label>Phone number
+          <input
+            id="employeePhone"
+            type="tel"
+            required
+            maxlength="15"
+            placeholder="Enter phone number"
+          >
+        </label>
+
+        <label>Monthly salary (₹)
+          <input
+            id="employeeSalary"
+            type="number"
+            min="0"
+            step="0.01"
+            required
+            placeholder="Enter monthly salary"
+          >
+        </label>
+
+        <label class="span-2">Location / Full address
+          <textarea
+            id="employeeLocation"
+            rows="2"
+            required
+            placeholder="Enter employee address"
+          ></textarea>
+        </label>
+
+        <label>Emergency contact name
+          <input
+            id="emergencyContact"
+            type="text"
+            required
+            placeholder="Contact person's name"
+          >
+        </label>
+
+        <label>Emergency contact phone
+          <input
+            id="emergencyPhone"
+            type="tel"
+            required
+            maxlength="15"
+            placeholder="Contact phone number"
+          >
+        </label>
+
+        <label class="span-2">Employee photograph
+          <input
+            id="employeePhoto"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+          >
+          <small class="hint">Optional · Maximum 5 MB</small>
+        </label>
+
+        <label class="span-2">Valid ID document
+          <input
+            id="employeeIDFile"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,application/pdf"
+          >
+          <small class="hint">Optional · Maximum 10 MB</small>
+        </label>
+
+        <p class="span-2 hint">
+          When editing an employee, leave file fields empty to keep existing documents.
+        </p>
+
+      </div>
+
+      <p id="employeeError" class="error"></p>
+
+      <div class="modal-actions">
+
+        <button
+          type="button"
+          id="cancelEmployeeDialog"
+          class="btn secondary"
+        >
+          Cancel
+        </button>
+
+        <button
+          id="saveEmployeeBtn"
+          class="btn primary"
+          type="submit"
+        >
+          Save employee
+        </button>
+
+      </div>
+
+    </form>
+  </dialog>
+
+  <!-- NOTIFICATION -->
+  <div id="toast" class="toast"></div>
+
+</body>
+</html>
