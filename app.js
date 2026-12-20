@@ -125,6 +125,10 @@ async function init() {
 
   db.auth.onAuthStateChange((_event, session) => {
     setSignedIn(session?.user || null);
+
+     if (event === "PASSWORD_RECOVERY") {
+    setTimeout(handlePasswordRecovery, 0);
+  }
   });
 }
 
@@ -190,6 +194,72 @@ $("logoutBtn").addEventListener("click", async () => {
 
   if (error) showToast(error.message);
 });
+
+// FORGOT PASSWORD: SEND RECOVERY EMAIL
+$("forgotPasswordBtn").addEventListener("click", async () => {
+  setError("loginError");
+  $("resetMessage").textContent = "";
+
+  const email = $("loginEmail").value.trim();
+
+  if (!email) {
+    setError("loginError", "Please enter your registered email address first.");
+    $("loginEmail").focus();
+    return;
+  }
+
+  const button = $("forgotPasswordBtn");
+  button.disabled = true;
+  button.textContent = "Sending...";
+
+  try {
+    const redirectTo =
+      window.location.origin + window.location.pathname;
+
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo
+    });
+
+    if (error) throw error;
+
+    $("resetMessage").textContent =
+      "If this email is registered, a password recovery link will be sent. Please check your inbox and spam folder.";
+
+  } catch (error) {
+    setError("loginError", error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Forgot Password?";
+  }
+});
+
+
+// SET NEW PASSWORD AFTER OPENING RECOVERY LINK
+async function handlePasswordRecovery() {
+  const newPassword = window.prompt(
+    "Enter your new password (minimum 8 characters):"
+  );
+
+  if (newPassword === null) return;
+
+  if (newPassword.length < 8) {
+    alert("Password must contain at least 8 characters. Please try again.");
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({
+    password: newPassword
+  });
+
+  if (error) {
+    alert("Could not update password: " + error.message);
+    return;
+  }
+
+  alert("Password updated successfully. Please sign in again.");
+
+  await db.auth.signOut();
+}
 
 
 /* ==========================================
