@@ -390,6 +390,21 @@ function openNew() {
   $("employeeDialog").showModal();
 }
 
+// ADD EMPLOYEE BUTTON EVENTS
+document.getElementById("addEmployeeBtn").addEventListener("click", openNew);
+document.getElementById("addEmployeeTop").addEventListener("click", openNew);
+
+// CLOSE EMPLOYEE MODAL
+document.getElementById("closeEmployeeDialog").addEventListener("click", () => {
+  document.getElementById("employeeDialog").close();
+});
+
+document.getElementById("cancelEmployeeDialog").addEventListener("click", () => {
+  document.getElementById("employeeDialog").close();
+});
+
+
+
 async function openEdit(id) {
   const employee = employees.find(item => item.id === id);
   if (!employee) return;
@@ -400,27 +415,49 @@ async function openEdit(id) {
   $("employeeDialogTitle").textContent = "Edit employee";
   $("saveEmployeeBtn").textContent = "Update employee";
 
-  $("employeeName").value = employee.name || "";
-  $("employeePhone").value = employee.phone || "";
+  // Employment details
+  $("employeeCode").value = employee.employee_code || "";
+  $("dateOfJoining").value = employee.date_of_joining || "";
+  $("designation").value = employee.designation || "";
   $("employeeSalary").value = employee.monthly_salary ?? "";
+  $("projectCode").value = employee.project_code || "";
+  $("projectName").value = employee.project_name || "";
+
+  // Personal details
+  $("employeeName").value = employee.name || "";
+  $("fatherHusbandName").value = employee.father_husband_name || "";
+  $("dateOfBirth").value = employee.date_of_birth || "";
+  $("employeeGender").value = employee.gender || "";
+  $("employeePhone").value = employee.phone || "";
   $("employeeLocation").value = employee.location || "";
+
+  // Identification
+  $("aadhaarNumber").value = employee.aadhaar_number || "";
+  $("panNumber").value = employee.pan_number || "";
+
+  // Bank details
+  $("bankName").value = employee.bank_name || "";
+  $("bankBranch").value = employee.bank_branch || "";
+  $("bankAccountNumber").value = employee.bank_account_number || "";
+  $("ifscCode").value = employee.ifsc_code || "";
+
+  // Statutory details
+  $("esiNumber").value = employee.esi_number || "";
+  $("uanEpfNumber").value = employee.uan_epf_number || "";
+
+  // Nominee
+  $("nomineeName").value = employee.nominee_name || "";
+  $("nomineeRelationship").value = employee.nominee_relationship || "";
+
+  // Emergency contact
   $("emergencyContact").value = employee.emergency_contact || "";
   $("emergencyPhone").value = employee.emergency_phone || "";
+  $("emergencyRelationship").value = employee.emergency_relationship || "";
 
   setError("employeeError");
   $("employeeDialog").showModal();
 }
 
-$("addEmployeeBtn").addEventListener("click", openNew);
-$("addEmployeeTop").addEventListener("click", openNew);
-
-$("closeEmployeeDialog").addEventListener("click", () => {
-  $("employeeDialog").close();
-});
-
-$("cancelEmployeeDialog").addEventListener("click", () => {
-  $("employeeDialog").close();
-});
 
 
 /* ==========================================
@@ -490,6 +527,7 @@ async function openPrivateFile(bucket, path) {
    SAVE EMPLOYEE
 ========================================== */
 
+
 async function saveEmployee(event) {
   event.preventDefault();
   setError("employeeError");
@@ -507,8 +545,24 @@ async function saveEmployee(event) {
     const phone = $("employeePhone").value.trim();
     const salary = Number($("employeeSalary").value);
 
+    const aadhaar = $("aadhaarNumber").value.trim();
+    const pan = $("panNumber").value.trim().toUpperCase();
+    const ifsc = $("ifscCode").value.trim().toUpperCase();
+
     if (!name || !phone || !Number.isFinite(salary) || salary < 0) {
-      throw new Error("Please enter valid employee details.");
+      throw new Error("Enter a valid employee name, phone number and salary.");
+    }
+
+    if (aadhaar && !/^\d{12}$/.test(aadhaar)) {
+      throw new Error("Aadhaar number must contain exactly 12 digits.");
+    }
+
+    if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+      throw new Error("Please enter a valid PAN number.");
+    }
+
+    if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+      throw new Error("Please enter a valid IFSC code.");
     }
 
     const existing = employees.find(employee => employee.id === id);
@@ -529,12 +583,47 @@ async function saveEmployee(event) {
 
     const employee = {
       id,
-      name,
-      phone,
+
+      // Employment
+      employee_code: $("employeeCode").value.trim() || null,
+      date_of_joining: $("dateOfJoining").value || null,
+      designation: $("designation").value.trim(),
       monthly_salary: salary,
+      project_code: $("projectCode").value.trim(),
+      project_name: $("projectName").value.trim(),
+
+      // Personal
+      name,
+      father_husband_name: $("fatherHusbandName").value.trim(),
+      date_of_birth: $("dateOfBirth").value || null,
+      gender: $("employeeGender").value || null,
+      phone,
       location: $("employeeLocation").value.trim(),
+
+      // Identification
+      aadhaar_number: aadhaar || null,
+      pan_number: pan || null,
+
+      // Bank
+      bank_name: $("bankName").value.trim(),
+      bank_branch: $("bankBranch").value.trim(),
+      bank_account_number: $("bankAccountNumber").value.trim(),
+      ifsc_code: ifsc || null,
+
+      // Statutory
+      esi_number: $("esiNumber").value.trim(),
+      uan_epf_number: $("uanEpfNumber").value.trim(),
+
+      // Nominee
+      nominee_name: $("nomineeName").value.trim(),
+      nominee_relationship: $("nomineeRelationship").value.trim(),
+
+      // Emergency
       emergency_contact: $("emergencyContact").value.trim(),
       emergency_phone: $("emergencyPhone").value.trim(),
+      emergency_relationship: $("emergencyRelationship").value.trim(),
+
+      // Documents
       photo_path: uploadedPhoto || existing?.photo_path || null,
       id_document_path: uploadedID || existing?.id_document_path || null
     };
@@ -545,13 +634,17 @@ async function saveEmployee(event) {
 
     if (error) throw error;
 
-    // Remove replaced documents after employee update succeeds.
+    // Remove replaced documents after successful save.
     if (uploadedPhoto && existing?.photo_path) {
-      await db.storage.from(PHOTO_BUCKET).remove([existing.photo_path]);
+      await db.storage
+        .from(PHOTO_BUCKET)
+        .remove([existing.photo_path]);
     }
 
     if (uploadedID && existing?.id_document_path) {
-      await db.storage.from(ID_BUCKET).remove([existing.id_document_path]);
+      await db.storage
+        .from(ID_BUCKET)
+        .remove([existing.id_document_path]);
     }
 
     $("employeeDialog").close();
@@ -560,12 +653,11 @@ async function saveEmployee(event) {
 
     showToast(
       existing
-        ? "Employee updated successfully."
+        ? "Employee details updated successfully."
         : "Employee added successfully."
     );
 
   } catch (error) {
-    // Clean up newly uploaded files if saving the employee failed.
     if (uploadedPhoto) {
       await db.storage.from(PHOTO_BUCKET).remove([uploadedPhoto]);
     }
@@ -583,6 +675,7 @@ async function saveEmployee(event) {
       : "Save employee";
   }
 }
+
 
 $("employeeForm").addEventListener("submit", saveEmployee);
 
@@ -1281,5 +1374,475 @@ document.addEventListener("keydown", event => {
 window.addEventListener("resize", () => {
   if (window.innerWidth > 760) {
     closeMobileMenu();
+  }
+});
+
+/* =========================================
+   SHINE SOLUTIONS - SALARY SLIP PDF
+========================================= */
+
+// Convert the company logo into a format jsPDF can use.
+
+
+async function getSalarySlipLogo() {
+  return new Promise((resolve) => {
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+
+        const context = canvas.getContext("2d");
+        context.drawImage(img, 0, 0);
+
+        resolve(canvas.toDataURL("image/jpeg", 0.95));
+      } catch (error) {
+        console.error("Logo conversion failed:", error);
+        resolve(null);
+      }
+    };
+
+    img.onerror = () => {
+      console.error("Could not load logo.jpg");
+      resolve(null);
+    };
+
+    img.src = new URL("logo.jpg", document.baseURI).href;
+  });
+}
+
+
+
+
+// Generate the salary slip PDF.
+
+
+
+async function generateSalarySlip(employee, record) {
+  if (!window.jspdf?.jsPDF) {
+    showToast("PDF library not loaded. Please refresh the page.");
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF("landscape", "mm", "a4");
+  const logo = await getSalarySlipLogo();
+
+  const fmt = value => Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  const monthLabel = new Date(`${record.pay_month}-01T00:00:00`)
+    .toLocaleDateString("en-IN", {
+      month: "long",
+      year: "numeric"
+    });
+
+  const salary = Number(record.monthly_salary || 0);
+  const earned = Number(record.earned_salary || 0);
+  const presentDays = Number(record.present_days || 0);
+  const overtime = Number(record.overtime_pay || 0);
+  const pf = Number(record.pf_deduction || 0);
+  const insurance = Number(record.insurance_deduction || 0);
+  const adjustment = Number(record.other_adjustment || 0);
+
+  // Positive adjustment is an earning; negative is a deduction.
+  const totalEarnings =
+    earned + overtime + Math.max(adjustment, 0);
+
+  const totalDeductions =
+    pf + insurance + Math.max(-adjustment, 0);
+
+  const calculatedNet = totalEarnings - totalDeductions;
+
+  const netPay = Number.isFinite(Number(record.net_payable))
+    ? Number(record.net_payable)
+    : calculatedNet;
+
+  const line = (x1, y1, x2, y2) => {
+    doc.line(x1, y1, x2, y2);
+  };
+
+  const amountWords = value => {
+    const ones = [
+      "", "One", "Two", "Three", "Four", "Five", "Six",
+      "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+      "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+      "Seventeen", "Eighteen", "Nineteen"
+    ];
+
+    const tens = [
+      "", "", "Twenty", "Thirty", "Forty", "Fifty",
+      "Sixty", "Seventy", "Eighty", "Ninety"
+    ];
+
+    function under1000(n) {
+      let result = "";
+
+      if (n >= 100) {
+        result += ones[Math.floor(n / 100)] + " Hundred ";
+        n %= 100;
+      }
+
+      if (n >= 20) {
+        result += tens[Math.floor(n / 10)] + " ";
+        n %= 10;
+      }
+
+      if (n > 0) result += ones[n] + " ";
+
+      return result.trim();
+    }
+
+    let n = Math.round(Math.abs(value));
+    if (!n) return "Zero Rupees Only";
+
+    const units = [
+      [10000000, "Crore"],
+      [100000, "Lakh"],
+      [1000, "Thousand"],
+      [1, ""]
+    ];
+
+    const parts = [];
+
+    for (const [divisor, label] of units) {
+      const amount = Math.floor(n / divisor);
+
+      if (amount > 0) {
+        parts.push(under1000(amount) + (label ? " " + label : ""));
+        n %= divisor;
+      }
+    }
+
+    return parts.join(" ") + " Rupees Only";
+  };
+
+  // PAGE BORDER
+  doc.setDrawColor(50);
+  doc.setLineWidth(0.35);
+  doc.rect(7, 7, 283, 196);
+
+  // COMPANY HEADER - PRESERVED
+  if (logo) {
+    doc.addImage(logo, "JPEG", 12, 11, 34, 25);
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("SHINE SOLUTIONS", 150, 16, { align: "center" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text("We Make the Change", 150, 22, { align: "center" });
+  doc.text(
+    "Vijaya Talkies Road, Near Main Bazaar,",
+    150, 27, { align: "center" }
+  );
+  doc.text(
+    "Hospet, Vijayanagara Dt., Karnataka - 583201",
+    150, 32, { align: "center" }
+  );
+  doc.text(
+    "E-mail: shinesolutionshpt@gmail.com",
+    150, 37, { align: "center" }
+  );
+
+  line(7, 42, 290, 42);
+
+  // SALARY MONTH
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text(
+    `Payslip for the month of ${monthLabel}`,
+    150, 50, { align: "center" }
+  );
+
+  line(7, 55, 290, 55);
+
+  // EMPLOYEE DETAILS - PRESERVED
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+
+  const leftDetails = [
+    ["Employee Name", employee.name],
+    ["Employee Code", employee.employee_code || employee.id],
+    ["DOJ", employee.date_of_joining],
+    ["Designation", employee.designation],
+    ["Project Code", employee.project_code]
+  ];
+
+  const rightDetails = [
+    ["Bank Name", employee.bank_name],
+    ["Bank Account Number", employee.bank_account_number],
+    ["UAN / EPF Number", employee.uan_epf_number],
+    ["ESI Number", employee.esi_number],
+    ["Project Name", employee.project_name]
+  ];
+
+  leftDetails.forEach(([label, value], i) => {
+    const y = 64 + i * 7;
+    doc.text(label, 12, y);
+    doc.text(String(value || "-"), 75, y);
+  });
+
+  rightDetails.forEach(([label, value], i) => {
+    const y = 64 + i * 7;
+    doc.text(label, 151, y);
+    doc.text(String(value || "-"), 218, y);
+  });
+
+  line(7, 100, 290, 100);
+  line(148.5, 55, 148.5, 100);
+
+  // PRESENT DAYS ONLY
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("PAYROLL DETAILS", 12, 108);
+
+  doc.setFont("helvetica", "normal");
+  doc.text("Present Days (out of 30)", 12, 119);
+  doc.text(`${fmt(presentDays)} / 30`, 85, 119);
+
+  line(7, 125, 290, 125);
+
+  // TWO INDEPENDENT TABLES
+  const left = 7;
+  const middle = 148.5;
+  const right = 290;
+  const top = 125;
+  const headerBottom = 137;
+  const rowY = [147, 157, 167];
+  const totalTop = 174;
+  const bottom = 183;
+
+  // Outer table and centre divider only.
+  doc.setLineWidth(0.3);
+  doc.rect(left, top, right - left, bottom - top);
+  line(middle, top, middle, bottom);
+
+  // Separate heading lines.
+  line(left, headerBottom, middle, headerBottom);
+  line(middle, headerBottom, right, headerBottom);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+
+  // Earnings headings
+  doc.text("Earnings", 12, 133);
+  doc.text("Fixed (Rs.)", 108, 133, { align: "right" });
+  doc.text("Actual (Rs.)", 143, 133, { align: "right" });
+
+  // Deductions headings
+  doc.text("Deductions", 154, 133);
+  doc.text("Actual (Rs.)", 284, 133, { align: "right" });
+
+  // Earnings data
+  const earnings = [
+    ["Monthly Salary", salary, earned],
+    ["Overtime Pay", 0, overtime],
+    ["Other Adjustment", Math.max(adjustment, 0), Math.max(adjustment, 0)]
+  ];
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+
+  earnings.forEach(([label, fixed, actual], i) => {
+    const y = rowY[i];
+
+    doc.text(label, 12, y);
+    doc.text(fmt(fixed), 108, y, { align: "right" });
+    doc.text(fmt(actual), 143, y, { align: "right" });
+  });
+
+  // Deductions data
+  const deductions = [
+    ["PF Deduction", pf],
+    ["Insurance Deduction", insurance],
+    ["Other Adjustment", Math.max(-adjustment, 0)]
+  ];
+
+  deductions.forEach(([label, value], i) => {
+    const y = rowY[i];
+
+    doc.text(label, 154, y);
+    doc.text(fmt(value), 284, y, { align: "right" });
+  });
+
+  // TOTAL ROWS
+  line(left, totalTop, middle, totalTop);
+  line(middle, totalTop, right, totalTop);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+
+  doc.text("Total Earnings (Rs.)", 12, 180);
+  doc.text(fmt(totalEarnings), 143, 180, { align: "right" });
+
+  doc.text("Total Deductions (Rs.)", 154, 180);
+  doc.text(fmt(totalDeductions), 284, 180, { align: "right" });
+
+  // NET PAY
+  line(7, bottom, 290, bottom);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.text("Net Payable Salary:", 12, 191);
+  doc.text(`Rs. ${fmt(netPay)}`, 284, 191, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.text(
+    `Net Pay in words: ${amountWords(netPay)}`,
+    12, 198
+  );
+
+  const safeName = String(employee.name || "Employee")
+    .replace(/[^a-z0-9]/gi, "_");
+
+  doc.save(`Salary_Slip_${safeName}_${record.pay_month}.pdf`);
+}
+
+
+
+
+
+// Fetch a saved payroll record and generate its PDF.
+async function downloadSalarySlip(employeeId, month) {
+  if (!db || !currentUser) {
+    showToast("Please log in first.");
+    return;
+  }
+
+  const employee = employees.find(item => item.id === employeeId);
+
+  if (!employee) {
+    showToast("Employee details could not be found.");
+    return;
+  }
+
+  const { data: record, error } = await db
+    .from("payroll_records")
+    .select("*")
+    .eq("employee_id", employeeId)
+    .eq("pay_month", month)
+    .single();
+
+  if (error || !record) {
+    showToast("Saved payroll record not found. Please save payroll first.");
+    return;
+  }
+
+  await generateSalarySlip(employee, record);
+}
+
+
+// Current payroll form PDF button.
+document
+  .getElementById("generateSalarySlipBtn")
+  ?.addEventListener("click", async () => {
+    const employeeId = document.getElementById("selectedEmployeeId")?.value;
+    const month = document.getElementById("payrollMonth")?.value;
+
+    if (!employeeId) {
+      showToast("Please select an employee first.");
+      return;
+    }
+
+    if (!month) {
+      showToast("Please select the salary month.");
+      return;
+    }
+
+    await downloadSalarySlip(employeeId, month);
+  });
+
+
+// Add a Download PDF button to each payroll history row.
+// This replaces the earlier history loader while keeping its month filter.
+async function loadPayrollHistory() {
+  if (!db || !currentUser) return;
+
+  const month = $("historyMonth").value || monthNow();
+
+  const { data, error } = await db
+    .from("payroll_records")
+    .select("*")
+    .eq("pay_month", month)
+    .order("created_at", { ascending: false });
+
+  const rows = $("payrollRows");
+
+  if (error) {
+    rows.innerHTML = `
+      <tr><td colspan="5" class="empty">
+        Could not load payroll history.
+      </td></tr>`;
+    return;
+  }
+
+  const records = data || [];
+
+  if (!records.length) {
+    rows.innerHTML = `
+      <tr><td colspan="5" class="empty">
+        No payroll records found for this month.
+      </td></tr>`;
+    return;
+  }
+
+  const employeeMap = new Map(
+    employees.map(employee => [employee.id, employee])
+  );
+
+  rows.innerHTML = records.map(record => {
+    const employee = employeeMap.get(record.employee_id);
+
+    return `
+      <tr>
+        <td>
+          <strong>${escapeHtml(employee?.name || "Deleted employee")}</strong>
+        </td>
+        <td>${money(record.monthly_salary)}</td>
+        <td>${escapeHtml(record.present_days)}/30</td>
+        <td>${money(record.earned_salary)}</td>
+        <td class="net-cell">
+          ${money(record.net_payable)}
+          <button
+            type="button"
+            class="btn secondary salary-slip-history-btn"
+            data-employee-id="${escapeHtml(record.employee_id)}"
+            data-month="${escapeHtml(record.pay_month)}"
+            style="margin-top:8px; padding:6px 10px; font-size:12px;"
+          >
+            Download PDF
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+
+// Handle PDF downloads from payroll history.
+$("payrollRows")?.addEventListener("click", async (event) => {
+  const button = event.target.closest(".salary-slip-history-btn");
+
+  if (!button) return;
+
+  button.disabled = true;
+  button.textContent = "Generating...";
+
+  try {
+    await downloadSalarySlip(
+      button.dataset.employeeId,
+      button.dataset.month
+    );
+  } finally {
+    button.disabled = false;
+    button.textContent = "Download PDF";
   }
 });
