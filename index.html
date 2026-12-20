@@ -8,6 +8,7 @@
   <title>Shine Solutions | Employee Management</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
   <script defer src="app.js"></script>
   <link rel="icon" type="image/jpeg" href="logo.jpg">
 </head>
@@ -480,6 +481,10 @@
               <button id="savePayrollBtn" class="btn primary" type="button">
                 Save monthly payroll
               </button>
+
+              <button id="generateSalarySlipBtn" class="btn secondary" type="button">
+  ↓ Generate Salary Slip PDF
+</button>
             </div>
 
           </div>
@@ -533,136 +538,205 @@
 
     </section>
   </div>
+  
+<!-- ADD / EDIT EMPLOYEE MODAL -->
+<dialog id="employeeDialog" class="modal">
+  <form id="employeeForm">
 
-  <!-- ADD / EDIT EMPLOYEE MODAL -->
-  <dialog id="employeeDialog" class="modal">
-
-    <form id="employeeForm">
-
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">EMPLOYEE PROFILE</p>
-          <h2 id="employeeDialogTitle">Add employee</h2>
-        </div>
-
-        <button
-          type="button"
-          class="icon-btn"
-          id="closeEmployeeDialog"
-        >×</button>
+    <div class="modal-head">
+      <div>
+        <p class="eyebrow">SHINE SOLUTIONS</p>
+        <h2 id="employeeDialogTitle">Add employee</h2>
       </div>
+      <button type="button" class="icon-btn" id="closeEmployeeDialog">×</button>
+    </div>
 
-      <input id="employeeId" type="hidden">
+    <input id="employeeId" type="hidden">
 
-      <div class="form-grid">
+    <!-- EMPLOYMENT DETAILS -->
+    <h3>1. Employment Details</h3>
+    <div class="form-grid">
 
-        <label class="span-2">Employee full name
-          <input
-            id="employeeName"
-            type="text"
-            required
-            maxlength="100"
-            placeholder="Enter employee name"
-          >
-        </label>
+      <label>Employee Code
+        <input id="employeeCode" type="text" placeholder="Employee ID">
+      </label>
 
-        <label>Phone number
-          <input
-            id="employeePhone"
-            type="tel"
-            required
-            maxlength="15"
-            placeholder="Enter phone number"
-          >
-        </label>
+      <label>Date of Joining
+        <input id="dateOfJoining" type="date">
+      </label>
 
-        <label>Monthly salary (₹)
-          <input
-            id="employeeSalary"
-            type="number"
-            min="0"
-            step="0.01"
-            required
-            placeholder="Enter monthly salary"
-          >
-        </label>
+      <label>Designation
+        <input id="designation" type="text" placeholder="Job designation">
+      </label>
 
-        <label class="span-2">Location / Full address
-          <textarea
-            id="employeeLocation"
-            rows="2"
-            required
-            placeholder="Enter employee address"
-          ></textarea>
-        </label>
+      <label>Monthly Salary (INR)
+        <input id="employeeSalary" type="number" min="0" step="0.01" required>
+      </label>
 
-        <label>Emergency contact name
-          <input
-            id="emergencyContact"
-            type="text"
-            required
-            placeholder="Contact person's name"
-          >
-        </label>
+      <label>Project Code
+        <input id="projectCode" type="text">
+      </label>
 
-        <label>Emergency contact phone
-          <input
-            id="emergencyPhone"
-            type="tel"
-            required
-            maxlength="15"
-            placeholder="Contact phone number"
-          >
-        </label>
+      <label>Project Name
+        <input id="projectName" type="text">
+      </label>
 
-        <label class="span-2">Employee photograph
-          <input
-            id="employeePhoto"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-          >
-          <small class="hint">Optional · Maximum 5 MB</small>
-        </label>
+    </div>
 
-        <label class="span-2">Valid ID document
-          <input
-            id="employeeIDFile"
-            type="file"
-            accept="image/png,image/jpeg,image/webp,application/pdf"
-          >
-          <small class="hint">Optional · Maximum 10 MB</small>
-        </label>
+    <!-- PERSONAL DETAILS -->
+    <h3>2. Personal Details</h3>
+    <div class="form-grid">
 
-        <p class="span-2 hint">
-          When editing an employee, leave file fields empty to keep existing documents.
-        </p>
+      <label class="span-2">Full Name
+        <input id="employeeName" type="text" required maxlength="100">
+      </label>
 
-      </div>
+      <label>Father's / Husband's Name
+        <input id="fatherHusbandName" type="text">
+      </label>
 
-      <p id="employeeError" class="error"></p>
+      <label>Date of Birth
+        <input id="dateOfBirth" type="date">
+      </label>
 
-      <div class="modal-actions">
+      <label>Gender
+        <select id="employeeGender">
+          <option value="">Select gender</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
 
-        <button
-          type="button"
-          id="cancelEmployeeDialog"
-          class="btn secondary"
-        >
-          Cancel
-        </button>
+      <label>Mobile Number
+        <input id="employeePhone" type="tel" maxlength="15" required>
+      </label>
 
-        <button
-          id="saveEmployeeBtn"
-          class="btn primary"
-          type="submit"
-        >
-          Save employee
-        </button>
+      <label class="span-2">Permanent Address
+        <textarea id="employeeLocation" rows="3"></textarea>
+      </label>
 
-      </div>
+    </div>
 
-    </form>
-  </dialog>
+    <!-- IDENTIFICATION -->
+    <h3>3. Identification Details</h3>
+    <div class="form-grid">
+
+      <label>Aadhaar Number
+        <input id="aadhaarNumber" type="text" inputmode="numeric" maxlength="12" placeholder="12-digit Aadhaar">
+      </label>
+
+      <label>PAN Number
+        <input id="panNumber" type="text" maxlength="10" placeholder="PAN number">
+      </label>
+
+    </div>
+
+    <!-- BANK DETAILS -->
+    <h3>4. Bank Account Details</h3>
+    <div class="form-grid">
+
+      <label>Bank Name
+        <input id="bankName" type="text">
+      </label>
+
+      <label>Bank Branch
+        <input id="bankBranch" type="text">
+      </label>
+
+      <label>Bank Account Number
+        <input id="bankAccountNumber" type="text" inputmode="numeric">
+      </label>
+
+      <label>IFSC Code
+        <input id="ifscCode" type="text" maxlength="11">
+      </label>
+
+    </div>
+
+    <!-- STATUTORY -->
+    <h3>5. Statutory Details</h3>
+    <div class="form-grid">
+
+      <label>ESI Number
+        <input id="esiNumber" type="text">
+      </label>
+
+      <label>UAN / EPF Number
+        <input id="uanEpfNumber" type="text">
+      </label>
+
+    </div>
+
+    <!-- NOMINEE -->
+    <h3>6. Nominee Details</h3>
+    <div class="form-grid">
+
+      <label>Nominee Name
+        <input id="nomineeName" type="text">
+      </label>
+
+      <label>Relationship
+        <input id="nomineeRelationship" type="text">
+      </label>
+
+    </div>
+
+    <!-- EMERGENCY -->
+    <h3>7. Emergency Contact Details</h3>
+    <div class="form-grid">
+
+      <label>Contact Person Name
+        <input id="emergencyContact" type="text">
+      </label>
+
+      <label>Contact Number
+        <input id="emergencyPhone" type="tel" maxlength="15">
+      </label>
+
+      <label>Relationship
+        <input id="emergencyRelationship" type="text">
+      </label>
+
+    </div>
+
+    <!-- DOCUMENTS -->
+    <h3>8. Employee Documents</h3>
+    <div class="form-grid">
+
+      <label class="span-2">Employee Photograph
+        <input id="employeePhoto" type="file"
+          accept="image/jpeg,image/png,image/webp">
+        <small class="hint">Optional · Maximum 5 MB</small>
+      </label>
+
+      <label class="span-2">Valid ID Document
+        <input id="employeeIDFile" type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf">
+        <small class="hint">Optional · Maximum 10 MB</small>
+      </label>
+
+      <p class="span-2 hint">
+        When editing an employee, leave document fields empty to retain existing uploads.
+      </p>
+
+    </div>
+
+    <p id="employeeError" class="error"></p>
+
+    <div class="modal-actions">
+      <button type="button" id="cancelEmployeeDialog" class="btn secondary">
+        Cancel
+      </button>
+
+      <button id="saveEmployeeBtn" class="btn primary" type="submit">
+        Save employee
+      </button>
+    </div>
+
+  </form>
+</dialog>
+
 
   <!-- NOTIFICATION -->
   <div id="toast" class="toast"></div>
