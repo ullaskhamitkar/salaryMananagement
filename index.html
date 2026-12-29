@@ -23,9 +23,15 @@
       <p class="muted">Sign in to manage employee records and payroll.</p>
 
       <form id="loginForm">
-        <label>Email address
-          <input id="loginEmail" type="email" required placeholder="admin@company.com">
-        </label>
+        <label>Username / Email address
+  <input
+    id="loginEmail"
+    type="text"
+    required
+    autocomplete="username"
+    placeholder="Enter username or admin email"
+  >
+</label>
         <label>Password
           <input id="loginPassword" type="password" required placeholder="Your password">
         </label>
@@ -451,24 +457,51 @@
                 >
               </label>
 
-              <label>PF deduction (₹)
-                <input id="payPF" type="number" min="0" step="0.01" value="0">
-              </label>
+              
+<h3 class="span-2">Earnings</h3>
 
-              <label>Overtime pay (₹)
-                <input id="payOT" type="number" min="0" step="0.01" value="0">
-              </label>
+<label>Basic Salary (₹)
+  <input id="payBasicSalary" type="number" min="0" step="0.01" value="0">
+</label>
 
-              <label>Insurance deduction (₹)
-                <input id="payInsurance" type="number" min="0" step="0.01" value="0">
-              </label>
+<label>Variable Daily Allowance (₹)
+  <input id="payVariableAllowance" type="number" min="0" step="0.01" value="0">
+</label>
 
-              <label class="span-2">Other adjustment (₹)
-                <input id="payOther" type="number" step="0.01" value="0">
-                <small class="hint">
-                  Positive value = addition; negative value = deduction.
-                </small>
-              </label>
+<label>Convenience Allowance (₹)
+  <input id="payConvenienceAllowance" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>Overtime Pay (₹)
+  <input id="payOT" type="number" min="0" step="0.01" value="0">
+</label>
+
+<h3 class="span-2">Deductions</h3>
+
+<label>PF (₹)
+  <input id="payPF" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>Professional Tax (₹)
+  <input id="payPT" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>Insurance (₹)
+  <input id="payInsurance" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>ESI (₹)
+  <input id="payESI" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>Canteen (₹)
+  <input id="payCanteen" type="number" min="0" step="0.01" value="0">
+</label>
+
+<label>LWF (Labour Welfare Fund) (₹)
+  <input id="payLWF" type="number" min="0" step="0.01" value="0">
+</label>
+
 
             </div>
 
@@ -619,6 +652,20 @@
         </select>
       </label>
 
+      <label>Blood Group
+  <select id="bloodGroup">
+    <option value="">Select blood group</option>
+    <option value="A+">A+</option>
+    <option value="A-">A-</option>
+    <option value="B+">B+</option>
+    <option value="B-">B-</option>
+    <option value="AB+">AB+</option>
+    <option value="AB-">AB-</option>
+    <option value="O+">O+</option>
+    <option value="O-">O-</option>
+  </select>
+</label>
+
       <label>Mobile Number
         <input id="employeePhone" type="tel" maxlength="15" required>
       </label>
@@ -681,17 +728,36 @@
 
     <!-- NOMINEE -->
     <h3>6. Nominee Details</h3>
-    <div class="form-grid">
+<div class="form-grid">
 
-      <label>Nominee Name
-        <input id="nomineeName" type="text">
-      </label>
+  <label>Nominee Name
+    <input id="nomineeName" type="text">
+  </label>
 
-      <label>Relationship
-        <input id="nomineeRelationship" type="text">
-      </label>
+  <label>Relationship
+    <input id="nomineeRelationship" type="text">
+  </label>
 
-    </div>
+  <label>Nominee Aadhaar Number
+    <input
+      id="nomineeAadhaarNumber"
+      type="text"
+      inputmode="numeric"
+      maxlength="12"
+      placeholder="12-digit Aadhaar number"
+    >
+  </label>
+
+  <label>Nominee Aadhaar Document
+    <input
+      id="nomineeAadhaarFile"
+      type="file"
+      accept="image/jpeg,image/png,image/webp,application/pdf"
+    >
+    <small class="hint">Optional · Maximum 10 MB</small>
+  </label>
+
+</div>
 
     <!-- EMERGENCY -->
     <h3>7. Emergency Contact Details</h3>
