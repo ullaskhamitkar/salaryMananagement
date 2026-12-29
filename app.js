@@ -10,6 +10,8 @@ const SUPABASE_ANON_KEY = "sb_publishable_qyoyy9qnB48ECmIIATv3sw_N_tQ5d4m";
 const PHOTO_BUCKET = "employee-photos";
 const ID_BUCKET = "employee-ids";
 const ATTENDANCE_TABLE = "attendance_records";
+const OPERATOR_USERNAME = "ShineSolutionsOperator";
+const OPERATOR_EMAIL = "shinesolutionsfortaj@gmail.com";
 
 const $ = id => document.getElementById(id);
 
@@ -29,6 +31,7 @@ const monthNow = () => todayLocal().slice(0, 7);
 
 let db = null;
 let currentUser = null;
+let currentRole = null;
 let employees = [];
 let toastTimer = null;
 let selectedPayrollEmployee = null;
@@ -126,7 +129,7 @@ async function init() {
   db.auth.onAuthStateChange((_event, session) => {
     setSignedIn(session?.user || null);
 
-     if (event === "PASSWORD_RECOVERY") {
+     if (_event === "PASSWORD_RECOVERY") {
     setTimeout(handlePasswordRecovery, 0);
   }
   });
@@ -137,25 +140,66 @@ async function init() {
    LOGIN AND LOGOUT
 ========================================== */
 
-function setSignedIn(user) {
+async function setSignedIn(user) {
   currentUser = user;
+  currentRole = null;
 
   $("loginView").classList.toggle("hidden", !!user);
   $("appView").classList.toggle("hidden", !user);
 
-  if (user) {
-    $("adminEmail").textContent = user.email || "";
-
-    // Restore the last selected page after refresh.
-    const savedPage = localStorage.getItem("shineActivePage");
-    const pageToOpen = pageTitles[savedPage] ? savedPage : "dashboard";
-
-    navigate(pageToOpen);
-    loadEmployees();
-
-  } else {
+  if (!user) {
     employees = [];
     selectedPayrollEmployee = null;
+    localStorage.removeItem("shineActivePage");
+    return;
+  }
+
+  $("adminEmail").textContent = user.email || "Signed in";
+
+  try {
+    const { data: role, error } = await db.rpc("current_app_role");
+
+    if (error) throw error;
+
+    if (!["admin", "attendance_operator"].includes(role)) {
+      throw new Error("Your account does not have an authorised role.");
+    }
+
+    currentRole = role;
+    const adminChip = document.querySelector(".admin-chip");
+
+if (adminChip) {
+  adminChip.classList.toggle(
+    "hidden",
+    role === "attendance_operator"
+  );
+}
+
+$("adminEmail").textContent =
+  role === "admin" ? user.email : "";
+
+    if (role === "attendance_operator") {
+      const { data, error: directoryError } = await db.rpc(
+        "get_attendance_employee_directory"
+      );
+
+      if (directoryError) throw directoryError;
+
+      employees = data || [];
+      navigate("attendance");
+
+    } else {
+      const savedPage = localStorage.getItem("shineActivePage");
+      const pageToOpen = pageTitles[savedPage] ? savedPage : "dashboard";
+
+      await loadEmployees();
+      navigate(pageToOpen);
+    }
+
+  } catch (error) {
+    console.error("Role verification failed:", error);
+    showToast("Access verification failed. Please contact the administrator.");
+    await db.auth.signOut();
   }
 }
 
@@ -168,12 +212,19 @@ $("loginForm").addEventListener("submit", async event => {
     return;
   }
 
+  const enteredUsername = $("loginEmail").value.trim();
+
+  const loginEmail =
+    enteredUsername.toLowerCase() === OPERATOR_USERNAME.toLowerCase()
+      ? OPERATOR_EMAIL
+      : enteredUsername;
+
   const button = $("loginForm").querySelector('button[type="submit"]');
   setLoading(button, true, "Sign in →");
 
   try {
     const { error } = await db.auth.signInWithPassword({
-      email: $("loginEmail").value.trim(),
+      email: loginEmail,
       password: $("loginPassword").value
     });
 
@@ -276,7 +327,11 @@ const pageTitles = {
 function navigate(page) {
   if (!pageTitles[page]) return;
 
-  // Remember the currently selected page.
+  // Attendance operators can access only Attendance Management.
+  if (currentRole === "attendance_operator" && page !== "attendance") {
+    return;
+  }
+
   localStorage.setItem("shineActivePage", page);
 
   document.querySelectorAll(".page").forEach(section => {
@@ -284,6 +339,11 @@ function navigate(page) {
   });
 
   document.querySelectorAll(".nav-item").forEach(button => {
+    const isOperatorRestricted =
+      currentRole === "attendance_operator" &&
+      button.dataset.page !== "attendance";
+
+    button.classList.toggle("hidden", isOperatorRestricted);
     button.classList.toggle("active", button.dataset.page === page);
   });
 
@@ -494,12 +554,13 @@ async function openEdit(id) {
   $("projectName").value = employee.project_name || "";
 
   // Personal details
-  $("employeeName").value = employee.name || "";
-  $("fatherHusbandName").value = employee.father_husband_name || "";
-  $("dateOfBirth").value = employee.date_of_birth || "";
-  $("employeeGender").value = employee.gender || "";
-  $("employeePhone").value = employee.phone || "";
-  $("employeeLocation").value = employee.location || "";
+$("employeeName").value = employee.name || "";
+$("fatherHusbandName").value = employee.father_husband_name || "";
+$("dateOfBirth").value = employee.date_of_birth || "";
+$("employeeGender").value = employee.gender || "";
+$("bloodGroup").value = employee.blood_group || "";
+$("employeePhone").value = employee.phone || "";
+$("employeeLocation").value = employee.location || "";
 
   // Identification
   $("aadhaarNumber").value = employee.aadhaar_number || "";
@@ -516,8 +577,9 @@ async function openEdit(id) {
   $("uanEpfNumber").value = employee.uan_epf_number || "";
 
   // Nominee
-  $("nomineeName").value = employee.nominee_name || "";
-  $("nomineeRelationship").value = employee.nominee_relationship || "";
+$("nomineeName").value = employee.nominee_name || "";
+$("nomineeRelationship").value = employee.nominee_relationship || "";
+$("nomineeAadhaarNumber").value = employee.nominee_aadhaar_number || "";
 
   // Emergency contact
   $("emergencyContact").value = employee.emergency_contact || "";
@@ -598,6 +660,7 @@ async function openPrivateFile(bucket, path) {
 ========================================== */
 
 
+
 async function saveEmployee(event) {
   event.preventDefault();
   setError("employeeError");
@@ -607,6 +670,7 @@ async function saveEmployee(event) {
 
   let uploadedPhoto = null;
   let uploadedID = null;
+  let uploadedNomineeAadhaar = null;
 
   try {
     const id = $("employeeId").value || crypto.randomUUID();
@@ -614,25 +678,14 @@ async function saveEmployee(event) {
     const name = $("employeeName").value.trim();
     const phone = $("employeePhone").value.trim();
     const salary = Number($("employeeSalary").value);
-
-    const aadhaar = $("aadhaarNumber").value.trim();
-    const pan = $("panNumber").value.trim().toUpperCase();
-    const ifsc = $("ifscCode").value.trim().toUpperCase();
+    const nomineeAadhaar = $("nomineeAadhaarNumber").value.trim();
 
     if (!name || !phone || !Number.isFinite(salary) || salary < 0) {
-      throw new Error("Enter a valid employee name, phone number and salary.");
+      throw new Error("Please enter valid employee details.");
     }
 
-    if (aadhaar && !/^\d{12}$/.test(aadhaar)) {
-      throw new Error("Aadhaar number must contain exactly 12 digits.");
-    }
-
-    if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
-      throw new Error("Please enter a valid PAN number.");
-    }
-
-    if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
-      throw new Error("Please enter a valid IFSC code.");
+    if (nomineeAadhaar && !/^\d{12}$/.test(nomineeAadhaar)) {
+      throw new Error("Nominee Aadhaar number must contain exactly 12 digits.");
     }
 
     const existing = employees.find(employee => employee.id === id);
@@ -651,52 +704,63 @@ async function saveEmployee(event) {
       10 * 1024 * 1024
     );
 
-    const employee = {
+    uploadedNomineeAadhaar = await uploadFile(
+      $("nomineeAadhaarFile").files[0],
+      ID_BUCKET,
       id,
+      10 * 1024 * 1024
+    );
 
-      // Employment
-      employee_code: $("employeeCode").value.trim() || null,
-      date_of_joining: $("dateOfJoining").value || null,
-      designation: $("designation").value.trim(),
-      monthly_salary: salary,
-      project_code: $("projectCode").value.trim(),
-      project_name: $("projectName").value.trim(),
+    const employee = {
+  id,
+  name,
+  phone,
+  monthly_salary: salary,
 
-      // Personal
-      name,
-      father_husband_name: $("fatherHusbandName").value.trim(),
-      date_of_birth: $("dateOfBirth").value || null,
-      gender: $("employeeGender").value || null,
-      phone,
-      location: $("employeeLocation").value.trim(),
+  // Employment details
+  employee_code: $("employeeCode").value.trim(),
+  date_of_joining: $("dateOfJoining").value || null,
+  designation: $("designation").value.trim(),
+  project_code: $("projectCode").value.trim(),
+  project_name: $("projectName").value.trim(),
 
-      // Identification
-      aadhaar_number: aadhaar || null,
-      pan_number: pan || null,
+  // Personal details
+  father_husband_name: $("fatherHusbandName").value.trim(),
+  date_of_birth: $("dateOfBirth").value || null,
+  gender: $("employeeGender").value,
+  blood_group: $("bloodGroup").value,
+  location: $("employeeLocation").value.trim(),
 
-      // Bank
-      bank_name: $("bankName").value.trim(),
-      bank_branch: $("bankBranch").value.trim(),
-      bank_account_number: $("bankAccountNumber").value.trim(),
-      ifsc_code: ifsc || null,
+  // Identification
+  aadhaar_number: $("aadhaarNumber").value.trim(),
+  pan_number: $("panNumber").value.trim(),
 
-      // Statutory
-      esi_number: $("esiNumber").value.trim(),
-      uan_epf_number: $("uanEpfNumber").value.trim(),
+  // Bank details
+  bank_name: $("bankName").value.trim(),
+  bank_branch: $("bankBranch").value.trim(),
+  bank_account_number: $("bankAccountNumber").value.trim(),
+  ifsc_code: $("ifscCode").value.trim(),
 
-      // Nominee
-      nominee_name: $("nomineeName").value.trim(),
-      nominee_relationship: $("nomineeRelationship").value.trim(),
+  // Statutory details
+  esi_number: $("esiNumber").value.trim(),
+  uan_epf_number: $("uanEpfNumber").value.trim(),
 
-      // Emergency
-      emergency_contact: $("emergencyContact").value.trim(),
-      emergency_phone: $("emergencyPhone").value.trim(),
-      emergency_relationship: $("emergencyRelationship").value.trim(),
+  // Nominee details
+  nominee_name: $("nomineeName").value.trim(),
+  nominee_relationship: $("nomineeRelationship").value.trim(),
+  nominee_aadhaar_number: nomineeAadhaar || null,
+  nominee_aadhaar_path:
+    uploadedNomineeAadhaar || existing?.nominee_aadhaar_path || null,
 
-      // Documents
-      photo_path: uploadedPhoto || existing?.photo_path || null,
-      id_document_path: uploadedID || existing?.id_document_path || null
-    };
+  // Emergency contact
+  emergency_contact: $("emergencyContact").value.trim(),
+  emergency_phone: $("emergencyPhone").value.trim(),
+  emergency_relationship: $("emergencyRelationship").value.trim(),
+
+  // Uploaded files
+  photo_path: uploadedPhoto || existing?.photo_path || null,
+  id_document_path: uploadedID || existing?.id_document_path || null
+};
 
     const { error } = await db
       .from("employees")
@@ -704,30 +768,26 @@ async function saveEmployee(event) {
 
     if (error) throw error;
 
-    // Remove replaced documents after successful save.
+    // Remove replaced documents after employee update succeeds.
     if (uploadedPhoto && existing?.photo_path) {
-      await db.storage
-        .from(PHOTO_BUCKET)
-        .remove([existing.photo_path]);
+      await db.storage.from(PHOTO_BUCKET).remove([existing.photo_path]);
     }
 
     if (uploadedID && existing?.id_document_path) {
-      await db.storage
-        .from(ID_BUCKET)
-        .remove([existing.id_document_path]);
+      await db.storage.from(ID_BUCKET).remove([existing.id_document_path]);
+    }
+
+    if (uploadedNomineeAadhaar && existing?.nominee_aadhaar_path) {
+      await db.storage.from(ID_BUCKET).remove([existing.nominee_aadhaar_path]);
     }
 
     $("employeeDialog").close();
 
     await loadEmployees();
-
-    showToast(
-      existing
-        ? "Employee details updated successfully."
-        : "Employee added successfully."
-    );
+    showToast(existing ? "Employee updated successfully." : "Employee added successfully.");
 
   } catch (error) {
+    // Clean up newly uploaded files if saving failed.
     if (uploadedPhoto) {
       await db.storage.from(PHOTO_BUCKET).remove([uploadedPhoto]);
     }
@@ -736,15 +796,18 @@ async function saveEmployee(event) {
       await db.storage.from(ID_BUCKET).remove([uploadedID]);
     }
 
+    if (uploadedNomineeAadhaar) {
+      await db.storage.from(ID_BUCKET).remove([uploadedNomineeAadhaar]);
+    }
+
     setError("employeeError", error.message);
 
   } finally {
     button.disabled = false;
-    button.textContent = $("employeeId").value
-      ? "Update employee"
-      : "Save employee";
+    button.textContent = $("employeeId").value ? "Update employee" : "Save employee";
   }
 }
+
 
 
 $("employeeForm").addEventListener("submit", saveEmployee);
@@ -799,7 +862,8 @@ async function deleteEmployee(id) {
     if (error) throw error;
 
     const photoPath = employee.photo_path;
-    const idPath = employee.id_document_path;
+const idPath = employee.id_document_path;
+const nomineeAadhaarPath = employee.nominee_aadhaar_path;
 
     if (photoPath) {
       await db.storage.from(PHOTO_BUCKET).remove([photoPath]);
@@ -808,6 +872,10 @@ async function deleteEmployee(id) {
     if (idPath) {
       await db.storage.from(ID_BUCKET).remove([idPath]);
     }
+
+    if (nomineeAadhaarPath) {
+  await db.storage.from(ID_BUCKET).remove([nomineeAadhaarPath]);
+}
 
     if (selectedPayrollEmployee?.id === id) {
       clearPayrollSelection();
@@ -830,8 +898,40 @@ async function deleteEmployee(id) {
 async function loadAttendance() {
   if (!db || !currentUser) return;
 
-  const date = $("attendanceDate").value || todayLocal();
+  const isOperator = currentRole === "attendance_operator";
+  const indiaToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+
+  const indiaTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date());
+
+  const [hour, minute] = indiaTime.split(":").map(Number);
+  const currentMinutes = hour * 60 + minute;
+
+  const withinTime = currentMinutes >= 480 && currentMinutes < 1140;
+
+  if (isOperator) {
+    $("attendanceDate").value = indiaToday;
+    $("attendanceDate").disabled = true;
+  } else {
+    $("attendanceDate").disabled = false;
+  }
+
+  const date = isOperator
+    ? indiaToday
+    : ($("attendanceDate").value || indiaToday);
+
   $("attendanceDate").value = date;
+
+  const canEdit = !isOperator || (date === indiaToday && withinTime);
 
   const search = $("attendanceSearch").value.trim().toLowerCase();
 
@@ -856,8 +956,7 @@ async function loadAttendance() {
       .toLowerCase().includes(search)
   );
 
-  $("attendanceCount").textContent =
-    `${filtered.length} employees`;
+  $("attendanceCount").textContent = `${filtered.length} employees`;
 
   $("attendancePresent").textContent =
     records.filter(record => record.status === "Present").length;
@@ -873,9 +972,7 @@ async function loadAttendance() {
   if (!filtered.length) {
     rows.innerHTML = `
       <tr>
-        <td colspan="5" class="empty">
-          No employees found. Add employees first.
-        </td>
+        <td colspan="5" class="empty">No employees found.</td>
       </tr>`;
   } else {
     rows.innerHTML = filtered.map(employee => {
@@ -889,29 +986,29 @@ async function loadAttendance() {
           <td>${escapeHtml(employee.phone || "—")}</td>
 
           <td>
-            <div class="attendance-status">
-              <select class="attendance-status-select"
-                aria-label="Attendance status for ${escapeHtml(employee.name)}">
-                <option value="Present" ${status === "Present" ? "selected" : ""}>Present</option>
-                <option value="Absent" ${status === "Absent" ? "selected" : ""}>Absent</option>
-                <option value="Half Day" ${status === "Half Day" ? "selected" : ""}>Half Day</option>
-                <option value="Leave" ${status === "Leave" ? "selected" : ""}>Leave</option>
-              </select>
-            </div>
+            <select class="attendance-status-select"
+              ${canEdit ? "" : "disabled"}
+              aria-label="Attendance status for ${escapeHtml(employee.name)}">
+              <option value="Present" ${status === "Present" ? "selected" : ""}>Present</option>
+              <option value="Absent" ${status === "Absent" ? "selected" : ""}>Absent</option>
+              <option value="Half Day" ${status === "Half Day" ? "selected" : ""}>Half Day</option>
+              <option value="Leave" ${status === "Leave" ? "selected" : ""}>Leave</option>
+            </select>
           </td>
 
           <td>
-            <div class="attendance-remarks">
-              <input class="attendance-remarks-input"
-                type="text"
-                maxlength="500"
-                value="${escapeHtml(remarks)}"
-                placeholder="Optional remarks">
-            </div>
+            <input class="attendance-remarks-input"
+              type="text"
+              maxlength="500"
+              value="${escapeHtml(remarks)}"
+              placeholder="Optional remarks"
+              ${canEdit ? "" : "disabled"}>
           </td>
 
           <td>
-            <button class="attendance-save-btn" type="button">
+            <button class="attendance-save-btn"
+              type="button"
+              ${canEdit ? "" : "disabled"}>
               ${record ? "Update" : "Save"}
             </button>
           </td>
@@ -919,6 +1016,9 @@ async function loadAttendance() {
       `;
     }).join("");
   }
+
+  if (isOperator && !canEdit) {
+showToast("Not permitted beyond working hours");  }
 
   await loadAttendanceHistory(date);
 }
@@ -935,6 +1035,34 @@ $("attendanceRows").addEventListener("click", async event => {
   const status = row.querySelector(".attendance-status-select").value;
   const remarks = row.querySelector(".attendance-remarks-input").value.trim();
   const date = $("attendanceDate").value;
+
+  if (currentRole === "attendance_operator") {
+  const indiaToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+
+  const indiaTime = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).format(new Date());
+
+  const [hour, minute] = indiaTime.split(":").map(Number);
+  const currentMinutes = hour * 60 + minute;
+
+  if (
+    date !== indiaToday ||
+    currentMinutes < 480 ||
+    currentMinutes >= 1140
+  ) {
+    showToast("You can update attendance only for today between 8 AM and 7 PM IST.");
+    return;
+  }
+}
 
   if (!employeeId || !date) {
     showToast("Select an employee and attendance date.");
@@ -962,7 +1090,10 @@ $("attendanceRows").addEventListener("click", async event => {
     showToast("Attendance saved successfully.");
 
     await loadAttendance();
-    loadDashboard();
+
+if (currentRole === "admin") {
+  loadDashboard();
+}
 
   } catch (error) {
     showToast("Attendance save failed: " + error.message);
@@ -1054,14 +1185,21 @@ function clearPayrollSelection() {
   $("selectedEmployee").classList.add("hidden");
 
   [
-    "payDays",
-    "payPF",
+    "payBasicSalary",
+    "payVariableAllowance",
+    "payConvenienceAllowance",
     "payOT",
+    "payPF",
+    "payPT",
     "payInsurance",
-    "payOther"
+    "payESI",
+    "payCanteen",
+    "payLWF"
   ].forEach(id => {
-    $(id).value = id === "payDays" ? 30 : 0;
+    $(id).value = 0;
   });
+
+  $("payDays").value = 30;
 
   updatePayrollCalculation();
 }
@@ -1080,14 +1218,26 @@ async function selectPayrollEmployee(employee) {
   $("selectedPhone").textContent = employee.phone || "";
   $("selectedAvatar").textContent =
     employee.name.charAt(0).toUpperCase();
+
   $("paySalary").textContent = money(employee.monthly_salary);
 
-  // Start with default values, then load saved payroll if present.
+  // Default payroll values.
   $("payDays").value = 30;
-  $("payPF").value = 0;
-  $("payOT").value = 0;
-  $("payInsurance").value = 0;
-  $("payOther").value = 0;
+  $("payBasicSalary").value = employee.monthly_salary || 0;
+
+  [
+    "payVariableAllowance",
+    "payConvenienceAllowance",
+    "payOT",
+    "payPF",
+    "payPT",
+    "payInsurance",
+    "payESI",
+    "payCanteen",
+    "payLWF"
+  ].forEach(id => {
+    $(id).value = 0;
+  });
 
   const month = $("payrollMonth").value || monthNow();
 
@@ -1104,12 +1254,25 @@ async function selectPayrollEmployee(employee) {
 
   if (record) {
     $("payDays").value = record.present_days ?? 30;
-    $("payPF").value = record.pf_deduction ?? 0;
+
+    $("payBasicSalary").value =
+      record.basic_salary ?? record.monthly_salary ?? employee.monthly_salary ?? 0;
+
+    $("payVariableAllowance").value =
+      record.variable_daily_allowance ?? 0;
+
+    $("payConvenienceAllowance").value =
+      record.convenience_allowance ?? 0;
+
     $("payOT").value = record.overtime_pay ?? 0;
+    $("payPF").value = record.pf_deduction ?? 0;
+    $("payPT").value = record.professional_tax ?? 0;
     $("payInsurance").value = record.insurance_deduction ?? 0;
-    $("payOther").value = record.other_adjustment ?? 0;
+    $("payESI").value = record.esi_deduction ?? 0;
+    $("payCanteen").value = record.canteen_deduction ?? 0;
+    $("payLWF").value = record.lwf_deduction ?? 0;
+
   } else {
-    // Use saved daily attendance if payroll has not yet been prepared.
     await populateDaysFromAttendance(employee.id, month);
   }
 
@@ -1170,30 +1333,68 @@ $("historyMonth").addEventListener("change", loadPayrollHistory);
 ========================================== */
 
 function updatePayrollCalculation() {
-  const salary = Number(selectedPayrollEmployee?.monthly_salary || 0);
+  const basicSalary = Number($("payBasicSalary").value || 0);
   const days = Math.min(30, Math.max(0, Number($("payDays").value || 0)));
 
-  const earned = salary / 30 * days;
+  // Basic salary is calculated according to present days.
+  const earnedBasic = (basicSalary / 30) * days;
 
+  // Other earnings are manually entered.
+  const variableAllowance = Number($("payVariableAllowance").value || 0);
+  const convenienceAllowance = Number($("payConvenienceAllowance").value || 0);
   const overtime = Number($("payOT").value || 0);
-  const pf = Number($("payPF").value || 0);
-  const insurance = Number($("payInsurance").value || 0);
-  const other = Number($("payOther").value || 0);
 
-  const net = earned + overtime + other - pf - insurance;
+  // Manually entered deductions.
+  const pf = Number($("payPF").value || 0);
+  const pt = Number($("payPT").value || 0);
+  const insurance = Number($("payInsurance").value || 0);
+  const esi = Number($("payESI").value || 0);
+  const canteen = Number($("payCanteen").value || 0);
+  const lwf = Number($("payLWF").value || 0);
+
+  const earned =
+    earnedBasic +
+    variableAllowance +
+    convenienceAllowance +
+    overtime;
+
+  const deductions =
+    pf + pt + insurance + esi + canteen + lwf;
+
+  const net = earned - deductions;
 
   $("earnedPreview").textContent = money(earned);
   $("netPreview").textContent = money(net);
 
-  return { earned, net };
+  return {
+    earned,
+    net,
+    earnedBasic,
+    basicSalary,
+    variableAllowance,
+    convenienceAllowance,
+    overtime,
+    pf,
+    pt,
+    insurance,
+    esi,
+    canteen,
+    lwf
+  };
 }
 
 [
   "payDays",
-  "payPF",
+  "payBasicSalary",
+  "payVariableAllowance",
+  "payConvenienceAllowance",
   "payOT",
+  "payPF",
+  "payPT",
   "payInsurance",
-  "payOther"
+  "payESI",
+  "payCanteen",
+  "payLWF"
 ].forEach(id => {
   $(id).addEventListener("input", updatePayrollCalculation);
 });
@@ -1212,19 +1413,39 @@ $("savePayrollBtn").addEventListener("click", async () => {
   }
 
   const days = Number($("payDays").value);
-  const pf = Number($("payPF").value);
+  const basicSalary = Number($("payBasicSalary").value);
+
+  const variableAllowance = Number($("payVariableAllowance").value);
+  const convenienceAllowance = Number($("payConvenienceAllowance").value);
   const overtime = Number($("payOT").value);
+
+  const pf = Number($("payPF").value);
+  const pt = Number($("payPT").value);
   const insurance = Number($("payInsurance").value);
-  const other = Number($("payOther").value);
+  const esi = Number($("payESI").value);
+  const canteen = Number($("payCanteen").value);
+  const lwf = Number($("payLWF").value);
 
   if (!Number.isFinite(days) || days < 0 || days > 30) {
     setError("payrollError", "Present days must be between 0 and 30.");
     return;
   }
 
-  if (![pf, overtime, insurance, other].every(Number.isFinite) ||
-      pf < 0 || overtime < 0 || insurance < 0) {
-    setError("payrollError", "Please enter valid payroll amounts.");
+  const amounts = [
+    basicSalary,
+    variableAllowance,
+    convenienceAllowance,
+    overtime,
+    pf,
+    pt,
+    insurance,
+    esi,
+    canteen,
+    lwf
+  ];
+
+  if (!amounts.every(value => Number.isFinite(value) && value >= 0)) {
+    setError("payrollError", "Please enter valid non-negative payroll amounts.");
     return;
   }
 
@@ -1232,23 +1453,42 @@ $("savePayrollBtn").addEventListener("click", async () => {
   setLoading(button, true, "Save monthly payroll");
 
   try {
-    const { earned, net } = updatePayrollCalculation();
+    const calculation = updatePayrollCalculation();
 
-    if (net < 0) {
-      throw new Error("Net payable cannot be negative. Please check deductions.");
+    if (calculation.net < 0) {
+      throw new Error(
+        "Net payable cannot be negative. Please check deductions."
+      );
     }
 
     const payroll = {
       employee_id: selectedPayrollEmployee.id,
       pay_month: $("payrollMonth").value || monthNow(),
-      monthly_salary: Number(selectedPayrollEmployee.monthly_salary),
+
+      // Basic salary
+      monthly_salary: basicSalary,
+      basic_salary: basicSalary,
       present_days: days,
-      earned_salary: earned,
-      pf_deduction: pf,
+
+      // Earnings
+      variable_daily_allowance: variableAllowance,
+      convenience_allowance: convenienceAllowance,
       overtime_pay: overtime,
+      earned_salary: calculation.earned,
+
+      // Deductions
+      pf_deduction: pf,
+      professional_tax: pt,
       insurance_deduction: insurance,
-      other_adjustment: other,
-      net_payable: net
+      esi_deduction: esi,
+      canteen_deduction: canteen,
+      lwf_deduction: lwf,
+
+      // Legacy adjustment field
+      other_adjustment: 0,
+
+      // Final amount
+      net_payable: calculation.net
     };
 
     const { error } = await db
@@ -1475,11 +1715,11 @@ async function getSalarySlipLogo() {
     };
 
     img.onerror = () => {
-      console.error("Could not load logo.jpg");
+      console.error("Logo loading failed:", img.src);
       resolve(null);
     };
 
-    img.src = new URL("logo.jpg", document.baseURI).href;
+    img.src = "./logo.jpg";
   });
 }
 
@@ -1511,22 +1751,27 @@ async function generateSalarySlip(employee, record) {
       year: "numeric"
     });
 
-  const salary = Number(record.monthly_salary || 0);
-  const earned = Number(record.earned_salary || 0);
-  const presentDays = Number(record.present_days || 0);
-  const overtime = Number(record.overtime_pay || 0);
-  const pf = Number(record.pf_deduction || 0);
-  const insurance = Number(record.insurance_deduction || 0);
-  const adjustment = Number(record.other_adjustment || 0);
+  const salary = Number(record.basic_salary ?? record.monthly_salary ?? 0);
+const earned = Number(record.earned_salary || 0);
+const presentDays = Number(record.present_days || 0);
 
-  // Positive adjustment is an earning; negative is a deduction.
-  const totalEarnings =
-    earned + overtime + Math.max(adjustment, 0);
+const variableAllowance = Number(record.variable_daily_allowance || 0);
+const convenienceAllowance = Number(record.convenience_allowance || 0);
+const overtime = Number(record.overtime_pay || 0);
 
-  const totalDeductions =
-    pf + insurance + Math.max(-adjustment, 0);
+const pf = Number(record.pf_deduction || 0);
+const pt = Number(record.professional_tax || 0);
+const insurance = Number(record.insurance_deduction || 0);
+const esi = Number(record.esi_deduction || 0);
+const canteen = Number(record.canteen_deduction || 0);
+const lwf = Number(record.lwf_deduction || 0);
 
-  const calculatedNet = totalEarnings - totalDeductions;
+const totalEarnings = earned;
+
+const totalDeductions =
+  pf + pt + insurance + esi + canteen + lwf;
+
+const calculatedNet = totalEarnings - totalDeductions;
 
   const netPay = Number.isFinite(Number(record.net_payable))
     ? Number(record.net_payable)
@@ -1591,12 +1836,13 @@ async function generateSalarySlip(employee, record) {
     return parts.join(" ") + " Rupees Only";
   };
 
+  
   // PAGE BORDER
-  doc.setDrawColor(50);
-  doc.setLineWidth(0.35);
+  doc.setDrawColor(65);
+  doc.setLineWidth(0.4);
   doc.rect(7, 7, 283, 196);
 
-  // COMPANY HEADER - PRESERVED
+  // COMPANY HEADER
   if (logo) {
     doc.addImage(logo, "JPEG", 12, 11, 34, 25);
   }
@@ -1608,32 +1854,20 @@ async function generateSalarySlip(employee, record) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text("We Make the Change", 150, 22, { align: "center" });
-  doc.text(
-    "Vijaya Talkies Road, Near Main Bazaar,",
-    150, 27, { align: "center" }
-  );
-  doc.text(
-    "Hospet, Vijayanagara Dt., Karnataka - 583201",
-    150, 32, { align: "center" }
-  );
-  doc.text(
-    "E-mail: shinesolutionshpt@gmail.com",
-    150, 37, { align: "center" }
-  );
+  doc.text("Vijaya Talkies Road, Near Main Bazaar,", 150, 27, { align: "center" });
+  doc.text("Hospet, Vijayanagara Dt., Karnataka - 583201", 150, 32, { align: "center" });
+  doc.text("E-mail: shinesolutionshpt@gmail.com", 150, 37, { align: "center" });
 
   line(7, 42, 290, 42);
 
-  // SALARY MONTH
+  // PAYSLIP MONTH
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text(
-    `Payslip for the month of ${monthLabel}`,
-    150, 50, { align: "center" }
-  );
+  doc.text(`Payslip for the month of ${monthLabel}`, 150, 50, { align: "center" });
 
   line(7, 55, 290, 55);
 
-  // EMPLOYEE DETAILS - PRESERVED
+  // EMPLOYEE DETAILS
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
 
@@ -1654,67 +1888,74 @@ async function generateSalarySlip(employee, record) {
   ];
 
   leftDetails.forEach(([label, value], i) => {
-    const y = 64 + i * 7;
+    const y = 63 + i * 6;
     doc.text(label, 12, y);
     doc.text(String(value || "-"), 75, y);
   });
 
   rightDetails.forEach(([label, value], i) => {
-    const y = 64 + i * 7;
+    const y = 63 + i * 6;
     doc.text(label, 151, y);
     doc.text(String(value || "-"), 218, y);
   });
 
-  line(7, 100, 290, 100);
-  line(148.5, 55, 148.5, 100);
+  line(7, 94, 290, 94);
+  line(148.5, 55, 148.5, 94);
 
-  // PRESENT DAYS ONLY
+  // PAYROLL DETAILS
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("PAYROLL DETAILS", 12, 108);
+  doc.text("PAYROLL DETAILS", 12, 101);
 
   doc.setFont("helvetica", "normal");
-  doc.text("Present Days (out of 30)", 12, 119);
-  doc.text(`${fmt(presentDays)} / 30`, 85, 119);
+  doc.setFontSize(8.5);
+  doc.text("Present Days (out of 30)", 12, 110);
+  doc.text(`${fmt(presentDays)} / 30`, 85, 110);
 
-  line(7, 125, 290, 125);
-
-  // TWO INDEPENDENT TABLES
+  // TABLE DIMENSIONS
   const left = 7;
   const middle = 148.5;
   const right = 290;
-  const top = 125;
-  const headerBottom = 137;
-  const rowY = [147, 157, 167];
-  const totalTop = 174;
-  const bottom = 183;
+  const top = 115;
+  const headerBottom = 127;
+  const totalTop = 181;
+  const netLine = 191;
 
-  // Outer table and centre divider only.
+  const rowY = [135, 143, 151, 159, 167, 175];
+
   doc.setLineWidth(0.3);
-  doc.rect(left, top, right - left, bottom - top);
-  line(middle, top, middle, bottom);
-
-  // Separate heading lines.
+  doc.rect(left, top, right - left, netLine - top);
+  line(middle, top, middle, netLine);
   line(left, headerBottom, middle, headerBottom);
   line(middle, headerBottom, right, headerBottom);
 
+  // TABLE HEADERS
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
 
-  // Earnings headings
-  doc.text("Earnings", 12, 133);
-  doc.text("Fixed (Rs.)", 108, 133, { align: "right" });
-  doc.text("Actual (Rs.)", 143, 133, { align: "right" });
+  doc.text("Earnings", 12, 123);
+  doc.text("Fixed (Rs.)", 108, 123, { align: "right" });
+  doc.text("Actual (Rs.)", 143, 123, { align: "right" });
 
-  // Deductions headings
-  doc.text("Deductions", 154, 133);
-  doc.text("Actual (Rs.)", 284, 133, { align: "right" });
+  doc.text("Deductions", 154, 123);
+  doc.text("Actual (Rs.)", 284, 123, { align: "right" });
 
-  // Earnings data
+  // EARNINGS
   const earnings = [
-    ["Monthly Salary", salary, earned],
-    ["Overtime Pay", 0, overtime],
-    ["Other Adjustment", Math.max(adjustment, 0), Math.max(adjustment, 0)]
+    ["Basic Salary", salary, earned - variableAllowance - convenienceAllowance - overtime],
+    ["Variable Daily Allowance", 0, variableAllowance],
+    ["Convenience Allowance", 0, convenienceAllowance],
+    ["Overtime Pay", 0, overtime]
+  ];
+
+  // DEDUCTIONS
+  const deductions = [
+    ["PF", pf],
+    ["Professional Tax", pt],
+    ["Insurance", insurance],
+    ["ESI", esi],
+    ["Canteen", canteen],
+    ["LWF", lwf]
   ];
 
   doc.setFont("helvetica", "normal");
@@ -1722,58 +1963,66 @@ async function generateSalarySlip(employee, record) {
 
   earnings.forEach(([label, fixed, actual], i) => {
     const y = rowY[i];
-
     doc.text(label, 12, y);
     doc.text(fmt(fixed), 108, y, { align: "right" });
     doc.text(fmt(actual), 143, y, { align: "right" });
   });
 
-  // Deductions data
-  const deductions = [
-    ["PF Deduction", pf],
-    ["Insurance Deduction", insurance],
-    ["Other Adjustment", Math.max(-adjustment, 0)]
-  ];
-
   deductions.forEach(([label, value], i) => {
     const y = rowY[i];
-
     doc.text(label, 154, y);
     doc.text(fmt(value), 284, y, { align: "right" });
   });
 
-  // TOTAL ROWS
+  // TOTALS — DISPLAYED ONLY ONCE
   line(left, totalTop, middle, totalTop);
   line(middle, totalTop, right, totalTop);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
 
-  doc.text("Total Earnings (Rs.)", 12, 180);
-  doc.text(fmt(totalEarnings), 143, 180, { align: "right" });
+  doc.text("Total Earnings (Rs.)", 12, 187);
+  doc.text(fmt(totalEarnings), 143, 187, { align: "right" });
 
-  doc.text("Total Deductions (Rs.)", 154, 180);
-  doc.text(fmt(totalDeductions), 284, 180, { align: "right" });
+  doc.text("Total Deductions (Rs.)", 154, 187);
+  doc.text(fmt(totalDeductions), 284, 187, { align: "right" });
 
-  // NET PAY
-  line(7, bottom, 290, bottom);
+  // NET PAYABLE
+  line(7, netLine, 290, netLine);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  doc.text("Net Payable Salary:", 12, 191);
-  doc.text(`Rs. ${fmt(netPay)}`, 284, 191, { align: "right" });
 
+  doc.text("Net Payable Salary:", 12, 197);
+  doc.text(`Rs. ${fmt(netPay)}`, 284, 197, { align: "right" });
+
+  // AMOUNT IN WORDS
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
+
   doc.text(
     `Net Pay in words: ${amountWords(netPay)}`,
-    12, 198
+    12, 201
   );
 
-  const safeName = String(employee.name || "Employee")
+
+    const safeName = String(employee.name || "Employee")
     .replace(/[^a-z0-9]/gi, "_");
 
-  doc.save(`Salary_Slip_${safeName}_${record.pay_month}.pdf`);
+  const fileName = `Salary_Slip_${safeName}_${record.pay_month}.pdf`;
+
+  const pdfBlob = doc.output("blob");
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+
+  const downloadLink = document.createElement("a");
+  downloadLink.href = pdfUrl;
+  downloadLink.download = fileName;
+
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+
+  setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
 }
 
 
